@@ -13,6 +13,13 @@
   margin: 4px;
 }
 
+/* Optional: helps the left toggle list stretch neatly */
+.settings__left__panel mat-button-toggle-group {
+  width: 100%;
+  border: 0;
+}
+
+/* keep your responsive behavior */
 @media all and (max-width: 799px) {
   .settings__left__panel {
     display: none;

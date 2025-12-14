@@ -14,7 +14,6 @@
   height: 2.5em;
   padding-left: 16px;
   padding-right: 16px;
-  vertical-align: center;
   display: flex;
   flex-direction: row;
   justify-content: space-between;
@@ -26,10 +25,7 @@
   background-color: inherit;
 }
 
-.current__subject__list li:hover {
-  background-color: #515151;
-}
-
+.current__subject__list li:hover,
 .current__subject__list li:focus {
   background-color: #515151;
 }
@@ -39,18 +35,12 @@
   cursor: pointer;
 }
 
-.current__subject__list li .list__item__icon:hover {
-  color: indianred;
-}
-
+.current__subject__list li .list__item__icon:hover,
 .current__subject__list li .list__item__icon:focus {
   color: indianred;
 }
 
-.current__subject__list li:hover .list__item__icon {
-  visibility: visible;
-}
-
+.current__subject__list li:hover .list__item__icon,
 .current__subject__list li:focus .list__item__icon {
   visibility: visible;
 }

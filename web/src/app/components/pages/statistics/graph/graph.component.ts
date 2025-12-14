@@ -1,195 +1,238 @@
-import {Component, OnInit} from '@angular/core';
-import {DataSourceService} from '../../../shared/repository/data-source.service';
+import {
+  AfterViewInit,
+  Component,
+  DestroyRef,
+  ElementRef,
+  OnInit,
+  ViewChild,
+  inject,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatCardModule } from '@angular/material/card';
+
+import { DataSourceService } from '../../../shared/repository/data-source.service';
+
+type DayStat = { date: Date; value: number };
 
 @Component({
   selector: 'app-graph',
   templateUrl: './graph.component.html',
-  styleUrls: ['./graph.component.css']
+  styleUrls: ['./graph.component.css'],
+  standalone: true,
+  imports: [MatCardModule],
 })
-export class GraphComponent implements OnInit {
-  constructor(private dataSource: DataSourceService) { }
+export class GraphComponent implements OnInit, AfterViewInit {
+  private readonly destroyRef = inject(DestroyRef);
 
-  canvas: HTMLCanvasElement;
-  context: CanvasRenderingContext2D;
-  canvasWrapper: HTMLDivElement;
-  canvasWidth: number;
-  canvasHeight: number;
-  data = [];
+  constructor(private dataSource: DataSourceService) {}
 
-  static getValueOrNull(index: number, array) {
-    if (index < array.length) {
-      return array[index];
-    } else {
-      return null;
-    }
+  @ViewChild('graphCanvas', { static: false })
+  private graphCanvasRef!: ElementRef<HTMLCanvasElement>;
+
+  @ViewChild('canvasWrapper', { static: false })
+  private canvasWrapperRef!: ElementRef<HTMLDivElement>;
+
+  private ctx: CanvasRenderingContext2D | null = null;
+  private resizeObserver?: ResizeObserver;
+
+  private readonly canvasHeight = 200; // logical px
+  private data: DayStat[] = [];
+  private viewReady = false;
+
+  // ---------- helpers ----------
+  private static getValueOrNull<T>(index: number, array: T[]): T | null {
+    return index < array.length ? array[index] : null;
   }
 
-  static timeFormat(second: number): string {
-    return Math.floor(second / 60).toString(); // + ':' + ((second % 60) >= 10 ? (second % 60) : ('0' + (second % 60)));
+  private static timeFormat(second: number): string {
+    return Math.floor(second / 60).toString();
   }
 
-  static toTwoDigit(value: number): string {
+  private static toTwoDigit(value: number): string {
     return value >= 10 ? value.toString() : '0' + value;
   }
 
-  static getDayAndMonth(date: Date): string {
-    return GraphComponent.toTwoDigit(date.getDate()) + '/' + GraphComponent.toTwoDigit(date.getMonth() + 1);
+  private static getDayAndMonth(date: Date): string {
+    return `${GraphComponent.toTwoDigit(date.getDate())}/${GraphComponent.toTwoDigit(
+      date.getMonth() + 1
+    )}`;
   }
 
-  static drawBigText(line: string, x: number, y: number, ctx: CanvasRenderingContext2D) {
+  private static drawText(line: string, x: number, y: number, ctx: CanvasRenderingContext2D) {
+    // We draw in a y-up coordinate system; flip only for text drawing.
+    ctx.save();
+    ctx.scale(1, -1);
+    ctx.fillText(line, x, -y);
+    ctx.restore();
+  }
+
+  private static drawBigText(line: string, x: number, y: number, ctx: CanvasRenderingContext2D) {
     const oldFillStyle = ctx.fillStyle;
     ctx.fillStyle = 'rgb(0, 0, 0)';
     GraphComponent.drawText(line, x, y, ctx);
     ctx.fillStyle = oldFillStyle;
   }
 
-  static drawText(line: string, x: number, y: number, ctx: CanvasRenderingContext2D) {
-    ctx.translate(0, ctx.canvas.height);
-    ctx.scale(1, -1);
-    ctx.fillText(line, x, ctx.canvas.height - y);
-    ctx.scale(1, -1);
-    ctx.translate(0, -ctx.canvas.height);
-  }
-
-  static addMissedData(inData: Array<{ date: Date, value: number }>): Array<{ date: Date, value: number }> {
-    if (inData.length === 0) {
-      return [];
-    }
+  private static addMissedData(inData: DayStat[]): DayStat[] {
+    if (inData.length === 0) return [];
     const data = inData.slice();
 
-    const maxDate = data.reduce<Date>((previousValue, currentValue) => {
-      return previousValue > currentValue.date ? previousValue : currentValue.date;
-    }, new Date(data[0].date));
-
-    const minDate = data.reduce<Date>((previousValue, currentValue) => {
-      return previousValue < currentValue.date ? previousValue : currentValue.date;
-    }, new Date(data[0].date));
+    const maxDate = data.reduce<Date>((prev, cur) => (prev > cur.date ? prev : cur.date), new Date(data[0].date));
+    const minDate = data.reduce<Date>((prev, cur) => (prev < cur.date ? prev : cur.date), new Date(data[0].date));
 
     for (const i = new Date(minDate); i < maxDate; i.setDate(i.getDate() + 1)) {
-      const result = data.filter(value1 => {
-        return value1.date.getDate() === i.getDate()
-          && value1.date.getMonth() === i.getMonth()
-          && value1.date.getFullYear() === i.getFullYear();
-      });
-      if (result.length === 0) {
-        data.push({date: new Date(i), value: 0});
-      }
+      const found = data.some(v =>
+        v.date.getDate() === i.getDate() &&
+        v.date.getMonth() === i.getMonth() &&
+        v.date.getFullYear() === i.getFullYear()
+      );
+      if (!found) data.push({ date: new Date(i), value: 0 });
     }
-    data.sort((a, b) => a.date === b.date ? 0 : (a.date > b.date ? 1 : -1));
+
+    data.sort((a, b) => (a.date === b.date ? 0 : a.date > b.date ? 1 : -1));
     return data;
   }
 
-  ngOnInit() {
-    this.dataSource.getStatisticsForDays()
+  // ---------- lifecycle ----------
+  ngOnInit(): void {
+    this.dataSource
+      .getStatisticsForDays()
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(value => {
-        this.data = value.map(item => ({date: new Date(item.date), value: item.day_result}));
-        this.data = GraphComponent.addMissedData(this.data);
-        this.setupCanvas();
+        this.data = GraphComponent.addMissedData(
+          value.map((item: any) => ({ date: new Date(item.date), value: item.day_result }))
+        );
+        this.render(); // safe: render() checks view readiness
       });
   }
 
-  setupCanvas() {
-    this.canvasWrapper = document.getElementById('canvas_wrapper') as HTMLDivElement;
-    this.canvas = document.getElementById('graph_canvas') as HTMLCanvasElement;
-    this.context = this.canvas.getContext('2d');
+  ngAfterViewInit(): void {
+    this.viewReady = true;
 
-    this.canvas.style.width = this.canvasWrapper.offsetWidth - 100 + 'px';
-    this.canvasWidth = this.canvasWrapper.offsetWidth;
-    this.canvas.style.width = this.canvasWidth + 'px';
-    this.canvas.style.height = 200 + 'px';
+    const canvas = this.graphCanvasRef?.nativeElement;
+    this.ctx = canvas?.getContext('2d') ?? null;
 
-    this.canvas.width = this.canvasWrapper.offsetWidth * 3;
-    this.canvas.height = 200 * 3;
-    this.canvasHeight = 200;
+    // Observe wrapper size changes (better than window resize)
+    const wrapper = this.canvasWrapperRef?.nativeElement;
+    if (wrapper && typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => this.render());
+      this.resizeObserver.observe(wrapper);
 
-    this.context.scale(3, -3);
-    this.context.translate(0, -this.canvasHeight);
-    this.updateCanvas(this.context);
-  }
-
-  resizeCanvas(event) {
-    try {
-      this.canvas.style.width = 200 + 'px';
-      this.canvasWidth = this.canvasWrapper.offsetWidth;
-      this.canvas.style.width = this.canvasWidth + 'px';
-
-      this.canvas.width = this.canvasWrapper.offsetWidth * 3;
-
-      this.context.scale(3, -3);
-      this.context.translate(0, -this.canvasHeight);
-      this.context.clearRect(0, 0, this.context.canvas.height, this.context.canvas.width);
-      this.updateCanvas(this.context);
-    } catch (e) {
-      console.error(e);
+      // auto-cleanup
+      this.destroyRef.onDestroy(() => this.resizeObserver?.disconnect());
     }
 
+    this.render();
   }
 
-  updateCanvas(ctx: CanvasRenderingContext2D): void {
+  // ---------- rendering ----------
+  private render(): void {
+    if (!this.viewReady || !this.ctx) return;
+
+    const wrapper = this.canvasWrapperRef.nativeElement;
+    const canvas = this.graphCanvasRef.nativeElement;
+    const ctx = this.ctx;
+
+    const width = Math.max(0, wrapper.clientWidth);
+    const height = this.canvasHeight;
+
+    if (width === 0) return; // hidden / not laid out yet
+
+    // High-DPI safe sizing
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+
+    // CSS size controlled in CSS (100% x 200px)
+    // Set a clean transform every time (prevents cumulative scaling bugs):
+    // - logical coords: x right, y up, origin bottom-left
+    ctx.setTransform(dpr, 0, 0, -dpr, 0, height);
+
+    // Clear in logical coordinates
+    ctx.clearRect(0, 0, width, height);
+
+    this.updateCanvas(ctx, width, height);
+  }
+
+  private updateCanvas(ctx: CanvasRenderingContext2D, canvasWidth: number, canvasHeight: number): void {
+    // background/grid style (your original)
     ctx.fillStyle = 'rgb(255, 255, 255)';
     ctx.strokeStyle = 'rgb(255, 255, 255)';
-    const highestValue = Math.floor(1.2 * this.data.reduce<number>(
-      (previousValue, currentValue) => Math.max(previousValue, currentValue.value),
-      0
-    ));
-    const fr = Math.floor(this.canvasWidth / this.data.length);
 
+    const highestValue = Math.floor(
+      1.2 *
+      this.data.reduce<number>((prev, cur) => Math.max(prev, Number(cur.value) || 0), 0)
+    ) || 1;
+
+    const fr = this.data.length > 0 ? Math.floor(canvasWidth / this.data.length) : canvasWidth;
+
+    // horizontal grid
     ctx.beginPath();
     const yfr = 5;
     for (let i = 1; i < yfr; i++) {
-      ctx.moveTo(0, this.canvasHeight * (i / yfr));
-      ctx.lineTo(this.canvasWidth, this.canvasHeight * (i / yfr));
+      ctx.moveTo(0, canvasHeight * (i / yfr));
+      ctx.lineTo(canvasWidth, canvasHeight * (i / yfr));
     }
     ctx.stroke();
 
+    // vertical dashed lines + rotated date labels
     ctx.beginPath();
     ctx.setLineDash([5, 15]);
+
     this.data.forEach((value, index) => {
       ctx.moveTo(index * fr, 0);
-      ctx.lineTo(index * fr, this.canvasHeight);
+      ctx.lineTo(index * fr, canvasHeight);
 
-      const xTranslate = index * fr + 2 + 2;
-      const r = Math.cos(45 * Math.PI / 180);
+      const xTranslate = index * fr + 4;
+      const angle = 45 * Math.PI / 180;
+
+      ctx.save();
       ctx.translate(xTranslate, 0);
-      ctx.rotate(r);
+      ctx.rotate(angle);
       GraphComponent.drawText(GraphComponent.getDayAndMonth(value.date), 0, 0, ctx);
-      ctx.rotate(-r);
-      ctx.translate(-xTranslate, 0);
-
+      ctx.restore();
     });
     ctx.stroke();
 
+    // line chart
     ctx.beginPath();
     ctx.setLineDash([]);
     ctx.lineWidth = 3;
+
     const oldFont = ctx.font;
     ctx.font = '12px Arial';
+
     this.data.forEach((value, index) => {
-      const rValue = (value.value / highestValue);
-      ctx.lineTo(index * fr, this.canvasHeight * rValue);
+      const rValue = Number(value.value) / highestValue;
+      ctx.lineTo(index * fr, canvasHeight * rValue);
     });
     ctx.stroke();
 
+    // value labels
     for (let i = 0; i < this.data.length; i++) {
       const current = this.data[i];
-      const rValue = (current.value / highestValue);
+      const currentValue = Number(current.value) || 0;
+      if (currentValue === 0) continue;
+
+      const rValue = currentValue / highestValue;
       const xp = i * fr;
-      const yp = this.canvasHeight * rValue;
-      const timeLine = GraphComponent.timeFormat(this.data[i].value);
+      const yp = canvasHeight * rValue;
+
+      const timeLine = GraphComponent.timeFormat(currentValue);
       const next = GraphComponent.getValueOrNull(i + 1, this.data);
 
-      if (Number(current.value) === 0) {
-        continue;
-      }
+      const boxW = ctx.measureText(timeLine).width + 8;
+      const boxH = 16;
 
-      if (next && Number(next.value) > Number(current.value)) {
-        ctx.fillRect(xp, yp - (12 + 4), ctx.measureText(timeLine).width + 8, 12 + 4);
-        GraphComponent.drawBigText(timeLine, xp + 4, yp + 4 - 16, ctx);
+      if (next && Number(next.value) > currentValue) {
+        ctx.fillRect(xp, yp - boxH, boxW, boxH);
+        GraphComponent.drawBigText(timeLine, xp + 4, yp - 12, ctx);
       } else {
-        ctx.fillRect(xp, yp, ctx.measureText(timeLine).width + 8, 12 + 4);
+        ctx.fillRect(xp, yp, boxW, boxH);
         GraphComponent.drawBigText(timeLine, xp + 4, yp + 4, ctx);
       }
     }
+
     ctx.lineWidth = 1;
     ctx.font = oldFont;
   }

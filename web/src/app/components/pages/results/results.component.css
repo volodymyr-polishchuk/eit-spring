@@ -7,8 +7,21 @@
   margin: 0 auto;
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
 }
 
+/* Keep existing spacing */
 .card {
   margin: 4px;
+}
+
+/* Replace inline flex styles with predictable wrapping */
+.search-fields {
+  flex: 3 1 260px; /* grow, shrink, basis */
+  min-width: 260px;
+}
+
+.search-results {
+  flex: 5 1 320px;
+  min-width: 320px;
 }

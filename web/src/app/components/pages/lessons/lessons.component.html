@@ -1,19 +1,21 @@
 <div class="main__container">
   <app-create-lesson
-    class="card"
-    (onCreateLesson)="createLesson($event)">
+      class="card"
+      (onCreateLesson)="createLesson($event)">
   </app-create-lesson>
 
   <app-active-lessons
-    class="card"
-    [lessons]="lessons"
-    [loadData]="loadLessons"
-    (successfulLesson)="successfulLesson($event)"
-    (deleteLesson)="deleteLesson($event)">
+      class="card"
+      [lessons]="lessons"
+      [loadData]="loadLessons"
+      (successfulLesson)="successfulLesson($event)"
+      (deleteLesson)="deleteLesson($event)">
   </app-active-lessons>
 
-  <app-hint *ngIf="subjectForHintLoad"
-    class="card"
-    [subjects]="subjectsForHint">
-  </app-hint>
+  @if (subjectForHintLoad) {
+    <app-hint
+        class="card"
+        [subjects]="subjectsForHint">
+    </app-hint>
+  }
 </div>

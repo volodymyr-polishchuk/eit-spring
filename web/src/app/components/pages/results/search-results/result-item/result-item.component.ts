@@ -1,62 +1,57 @@
-import {Component, Input, OnInit} from '@angular/core';
-import {LessonInHistory} from '../../../../shared/models/lesson_in_history';
+import { Component, Input } from '@angular/core';
+import { LessonInHistory } from '../../../../shared/models/lesson_in_history';
+import { MatDividerModule } from '@angular/material/divider';
 
 @Component({
   selector: 'app-result-item',
   templateUrl: './result-item.component.html',
-  styleUrls: ['./result-item.component.css']
+  styleUrls: ['./result-item.component.css'],
+  standalone: true,
+  imports: [MatDividerModule],
 })
-export class ResultItemComponent implements OnInit {
-  constructor() { }
+export class ResultItemComponent {
+  @Input({ required: true }) lessonInHistory!: LessonInHistory;
 
-  @Input() lessonInHistory: LessonInHistory;
-  fromDateFormattedLine: string;
-  toDateFormattedLine: string;
-
-  static timeFormat(second: number) {
-    return Math.floor(second / 60) + ':' + ((second % 60) >= 10 ? (second % 60) : ('0' + (second % 60)));
-  }
-
-  static toTwoDigit(value: number): string {
-    return value < 10 ? '0' + value : String(value);
-  }
-
-  ngOnInit() {
-    this.fromDateFormattedLine = ResultItemComponent.timeFormat(Math.floor(this.lessonInHistory.dateStart.getTime() / 1000));
-    this.toDateFormattedLine = ResultItemComponent.timeFormat(Math.floor(this.lessonInHistory.dateEnd.getTime() / 1000));
+  static timeFormat(seconds: number): string {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return `${m}:${s >= 10 ? s : '0' + s}`;
   }
 
   getStartTime(): string {
-    if (this.lessonInHistory.dateStart.getTime()) {
-      return this.lessonInHistory.dateStart.toLocaleTimeString('uk', { hour: 'numeric', minute: 'numeric' });
-    } else {
-      return '--:--';
-    }
+    const d = this.lessonInHistory?.dateStart;
+    return d instanceof Date && !isNaN(d.getTime())
+      ? d.toLocaleTimeString('uk', { hour: 'numeric', minute: 'numeric' })
+      : '--:--';
   }
 
   getEndTime(): string {
-    if (this.lessonInHistory.dateEnd.getTime()) {
-      return this.lessonInHistory.dateEnd.toLocaleTimeString('uk', { hour: 'numeric', minute: 'numeric' });
-    } else {
-      return '--:--';
-    }
+    const d = this.lessonInHistory?.dateEnd;
+    return d instanceof Date && !isNaN(d.getTime())
+      ? d.toLocaleTimeString('uk', { hour: 'numeric', minute: 'numeric' })
+      : '--:--';
   }
 
   getDate(): string {
-    if (this.lessonInHistory.dateStart.getTime()) {
-      return this.lessonInHistory.dateStart.toLocaleString('uk', {year: 'numeric', month: 'long', day: 'numeric'});
-    } else {
-      return '--.--.----';
-    }
+    const d = this.lessonInHistory?.dateStart;
+    return d instanceof Date && !isNaN(d.getTime())
+      ? d.toLocaleString('uk', { year: 'numeric', month: 'long', day: 'numeric' })
+      : '--.--.----';
   }
 
   getSum(): string {
-    if (this.lessonInHistory.dateStart.getTime() && this.lessonInHistory.dateEnd.getTime()) {
+    const start = this.lessonInHistory?.dateStart;
+    const end = this.lessonInHistory?.dateEnd;
+
+    if (
+      start instanceof Date && !isNaN(start.getTime()) &&
+      end instanceof Date && !isNaN(end.getTime())
+    ) {
       return ResultItemComponent.timeFormat(
-        Math.floor((this.lessonInHistory.dateEnd.getTime() - this.lessonInHistory.dateStart.getTime()) / 1000)
+        Math.floor((end.getTime() - start.getTime()) / 1000)
       );
-    } else {
-      return ResultItemComponent.timeFormat(this.lessonInHistory.time);
     }
+
+    return ResultItemComponent.timeFormat(this.lessonInHistory?.time ?? 0);
   }
 }

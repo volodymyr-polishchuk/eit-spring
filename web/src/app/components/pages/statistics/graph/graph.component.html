@@ -1,10 +1,11 @@
 <mat-card>
-  <mat-card-title>
-    Діаграма
-  </mat-card-title>
+  <mat-card-header>
+    <mat-card-title>Діаграма</mat-card-title>
+  </mat-card-header>
+
   <mat-card-content class="statistics__items">
-    <div style="width: 100%;" id="canvas_wrapper" (window:resize)="resizeCanvas($event)">
-      <canvas id="graph_canvas" width="250" height="250"></canvas>
+    <div #canvasWrapper id="canvas_wrapper" class="canvas-wrapper">
+      <canvas #graphCanvas id="graph_canvas"></canvas>
     </div>
   </mat-card-content>
 </mat-card>

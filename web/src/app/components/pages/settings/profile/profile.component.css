@@ -1,0 +1,11 @@
+.avatar-icon {
+  font-size: 36px;
+  width: 36px;
+  height: 36px;
+  line-height: 36px;
+}
+
+.hint {
+  margin-top: 8px;
+  font-size: 0.9em;
+}

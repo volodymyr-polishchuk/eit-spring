@@ -1,3 +1,10 @@
-<div class="mini__button">
+<div
+    class="mini__button"
+    role="button"
+    tabindex="0"
+    (click)="clicked.emit()"
+    (keydown.enter)="clicked.emit()"
+    (keydown.space)="clicked.emit()"
+>
   {{ value }}
 </div>

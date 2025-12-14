@@ -1,40 +1,57 @@
-import {Component, OnInit} from '@angular/core';
-import {DataSourceService} from '../../shared/repository/data-source.service';
+import { Component, OnInit } from '@angular/core';
+import { MatCardModule } from '@angular/material/card';
+import { MatDividerModule } from '@angular/material/divider';
+
+import { DataSourceService } from '../../shared/repository/data-source.service';
+import { StatisticsItemComponent } from './statistics-item/statistics-item.component';
+import { GraphComponent } from './graph/graph.component';
+
+type StatisticsRow = { formatted_time: string; seconds: number; subject_name: string };
 
 @Component({
   selector: 'app-settings',
+  standalone: true,
   templateUrl: './statistics.component.html',
-  styleUrls: ['./statistics.component.css']
+  styleUrls: ['./statistics.component.css'],
+  imports: [
+    MatCardModule,
+    MatDividerModule,
+    StatisticsItemComponent,
+    GraphComponent
+  ]
 })
 export class StatisticsComponent implements OnInit {
+  efficiency = 0;
+  statistics: StatisticsRow[] = [];
 
-  efficiency: Number = 0;
-  statistics: Array<{formatted_time: string, seconds: number, subject_name: string}> = [];
-  constructor(private dataSource: DataSourceService) { }
+  constructor(private dataSource: DataSourceService) {}
 
-  static timeFormat(time) {
-    const seconds = ((time % 60) >= 10 ? (time % 60) : ('0' + (time % 60)));
+  static timeFormat(time: number): string {
+    const secondsNum = time % 60;
+    const seconds = secondsNum >= 10 ? String(secondsNum) : '0' + secondsNum;
+
     const numberOfMinutes = Math.floor(time / 60) % 60;
-    const minutes = numberOfMinutes >= 10 ? numberOfMinutes : ('0' + numberOfMinutes);
+    const minutes = numberOfMinutes >= 10 ? String(numberOfMinutes) : '0' + numberOfMinutes;
+
     const hours = Math.floor(time / (60 * 60));
     return hours + ':' + minutes + ':' + seconds;
   }
 
-  ngOnInit() {
-    this.dataSource.getStatistics()
-      .subscribe(value => {
-        this.statistics = value;
-      });
-    this.dataSource.getEfficiency()
-      .subscribe(value => {
-        console.log(value);
-        this.efficiency = Number(value.efficiency);
-      });
+  ngOnInit(): void {
+    this.dataSource.getStatistics().subscribe(value => {
+      this.statistics = value;
+    });
+
+    this.dataSource.getEfficiency().subscribe(value => {
+      this.efficiency = Number(value.efficiency);
+    });
   }
 
   getTimeSumFormatted(): string {
-    return StatisticsComponent.timeFormat(
-      this.statistics.reduce((previousValue, currentValue) => previousValue + Number(currentValue.seconds), 0)
+    const totalSeconds = this.statistics.reduce(
+      (sum, row) => sum + Number(row.seconds),
+      0
     );
+    return StatisticsComponent.timeFormat(totalSeconds);
   }
 }

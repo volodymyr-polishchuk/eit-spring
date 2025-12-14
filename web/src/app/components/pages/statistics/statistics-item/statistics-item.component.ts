@@ -1,12 +1,12 @@
-import {Component, Input} from '@angular/core';
+import { Component, Input } from '@angular/core';
 
 @Component({
   selector: 'app-statistics-item',
   templateUrl: './statistics-item.component.html',
-  styleUrls: ['./statistics-item.component.css']
+  styleUrls: ['./statistics-item.component.css'],
+  standalone: true,
 })
 export class StatisticsItemComponent {
-
-  @Input() subjectName: string;
-  @Input() formattedTime: string;
+  @Input() subjectName = '';
+  @Input() formattedTime = '';
 }

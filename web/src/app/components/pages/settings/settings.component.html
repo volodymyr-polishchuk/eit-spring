@@ -3,10 +3,33 @@
     <div class="card settings__left__panel" style="flex: 3; min-width: 250px">
       <mat-card style="padding-left: 0; padding-right: 0">
         <mat-button-toggle-group vertical style="width: 100%; border: 0">
-          <mat-button-toggle routerLink="profile" value="profile">Профіль</mat-button-toggle>
-          <mat-button-toggle routerLink="subjects" value="subjects">Предмети</mat-button-toggle>
-          <mat-button-toggle routerLink="secure" value="secure">Безпека</mat-button-toggle>
-          <mat-button-toggle (click)="logout()" value="exit">Вихід</mat-button-toggle>
+          <mat-button-toggle
+              routerLink="profile"
+              routerLinkActive="mat-button-toggle-checked"
+              [routerLinkActiveOptions]="{ exact: true }"
+              value="profile">
+            Профіль
+          </mat-button-toggle>
+
+          <mat-button-toggle
+              routerLink="subjects"
+              routerLinkActive="mat-button-toggle-checked"
+              [routerLinkActiveOptions]="{ exact: true }"
+              value="subjects">
+            Предмети
+          </mat-button-toggle>
+
+          <mat-button-toggle
+              routerLink="secure"
+              routerLinkActive="mat-button-toggle-checked"
+              [routerLinkActiveOptions]="{ exact: true }"
+              value="secure">
+            Безпека
+          </mat-button-toggle>
+
+          <mat-button-toggle (click)="logout()" value="exit">
+            Вихід
+          </mat-button-toggle>
         </mat-button-toggle-group>
       </mat-card>
     </div>
@@ -16,4 +39,3 @@
     </mat-card>
   </div>
 </div>
-

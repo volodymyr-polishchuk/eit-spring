@@ -2,7 +2,9 @@
   <mat-card-content>
     Сьогодні варто вивчити:
     <ul>
-      <li *ngFor="let subject of subjects">{{ subject.name }}</li>
+      @for (subject of subjects; track subject.name) {
+        <li>{{ subject.name }}</li>
+      }
     </ul>
   </mat-card-content>
 </mat-card>

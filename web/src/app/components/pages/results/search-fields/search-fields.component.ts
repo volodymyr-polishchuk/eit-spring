@@ -1,36 +1,48 @@
-import {Component, EventEmitter, Input, OnInit, Output} from '@angular/core';
-import {Subject} from '../../../shared/models/subject';
-import {MatCheckbox} from '@angular/material';
+import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Subject } from '../../../shared/models/subject';
+
+import { MatCheckbox } from '@angular/material/checkbox';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCardModule } from '@angular/material/card';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+
+import { MiniButtonComponent } from '../../../shared/mini-button/mini-button.component';
 
 @Component({
   selector: 'app-search-fields',
   templateUrl: './search-fields.component.html',
-  styleUrls: ['./search-fields.component.css']
+  styleUrls: ['./search-fields.component.css'],
+  standalone: true,
+  imports: [
+    MatCardModule,
+    MatFormFieldModule,
+    MatInputModule,     // ✅ provides matNativeControl (input + select)
+    MatCheckboxModule,
+    MatButtonModule,
+    MiniButtonComponent
+  ]
 })
-export class SearchFieldsComponent implements OnInit {
+export class SearchFieldsComponent {
+  @Input() subjects: Subject[] = [];
+  @Output() search = new EventEmitter<{ subjectKey: string; group: string; fromDate: string; toDate: string }>();
 
-  @Input() subjects: Array<Subject> = [];
-  @Output() search = new EventEmitter<{subjectKey: string, group: string, fromDate: string, toDate: string}>();
-  constructor() { }
+  onButtonClick(
+    subjectSelect: HTMLSelectElement,
+    groupCheckbox: MatCheckbox,
+    fromDateInput: HTMLInputElement,
+    toDateInput: HTMLInputElement
+  ) {
+    const subjectKey = subjectSelect.value;
+    const group = groupCheckbox.checked ? '1' : '0';
+    const fromDate = fromDateInput.value;
+    const toDate = toDateInput.value;
 
-  ngOnInit() {
+    this.search.emit({ subjectKey, group, fromDate, toDate });
   }
 
-  onButtonClick(subjectSelect: HTMLSelectElement,
-           groupCheckbox: MatCheckbox,
-           fromDateInput: HTMLInputElement,
-           toDateInput: HTMLInputElement) {
-    const subjectKey: string = subjectSelect.options[subjectSelect.selectedIndex].value;
-    const group: string = groupCheckbox.checked ? '1' : '0';
-    const fromDate: string = fromDateInput.value;
-    const toDate: string = toDateInput.value;
-    this.search.emit({subjectKey: subjectKey, group: group, fromDate: fromDate, toDate: toDate});
-  }
-
-  todayClick(subjectSelect: HTMLSelectElement,
-             groupCheckbox: MatCheckbox,
-             fromDateInput: HTMLInputElement,
-             toDateInput: HTMLInputElement) {
+  todayClick(subjectSelect: HTMLSelectElement, groupCheckbox: MatCheckbox, fromDateInput: HTMLInputElement, toDateInput: HTMLInputElement) {
     subjectSelect.selectedIndex = 0;
     groupCheckbox.checked = false;
     fromDateInput.valueAsNumber = Date.now();
@@ -38,15 +50,12 @@ export class SearchFieldsComponent implements OnInit {
     this.onButtonClick(subjectSelect, groupCheckbox, fromDateInput, toDateInput);
   }
 
-  tomorrowClick(subjectSelect: HTMLSelectElement,
-                groupCheckbox: MatCheckbox,
-                fromDateInput: HTMLInputElement,
-                toDateInput: HTMLInputElement) {
+  tomorrowClick(subjectSelect: HTMLSelectElement, groupCheckbox: MatCheckbox, fromDateInput: HTMLInputElement, toDateInput: HTMLInputElement) {
     subjectSelect.selectedIndex = 0;
     groupCheckbox.checked = false;
-    fromDateInput.valueAsNumber = Date.now() - 1000 * 60 * 60 * 24;
-    toDateInput.valueAsNumber = Date.now() - 1000 * 60 * 60 * 24;
+    const dayAgo = Date.now() - 1000 * 60 * 60 * 24;
+    fromDateInput.valueAsNumber = dayAgo;
+    toDateInput.valueAsNumber = dayAgo;
     this.onButtonClick(subjectSelect, groupCheckbox, fromDateInput, toDateInput);
   }
-
 }

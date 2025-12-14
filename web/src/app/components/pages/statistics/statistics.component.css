@@ -11,14 +11,11 @@
 
 .card {
   margin: 4px;
+  flex: 1;
 }
 
 .statistics__items {
   max-width: 250px;
-}
-
-.card {
-  flex: 1;
 }
 
 .statistics__bottom {
